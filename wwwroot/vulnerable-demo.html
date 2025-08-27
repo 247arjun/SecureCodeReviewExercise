@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Vulnerable Demo - Security Testing</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .section { margin: 20px 0; padding: 15px; border: 1px solid #ccc; }
+        .vulnerability { color: red; font-weight: bold; }
+        button { margin: 5px; padding: 10px; }
+        input, textarea { margin: 5px; padding: 5px; width: 300px; }
+    </style>
+</head>
+<body>
+    <h1>Security Vulnerability Demonstration</h1>
+    <p class="vulnerability">WARNING: This page demonstrates security vulnerabilities. Do not use in production!</p>
+
+    <div class="section">
+        <h2>XSS Vulnerability #1 - Reflected XSS via Search</h2>
+        <p>Try searching for: <code>&lt;script&gt;alert('XSS')&lt;/script&gt;</code></p>
+        <input type="text" id="searchQuery" placeholder="Enter search term">
+        <button onclick="searchUsers()">Search Users</button>
+        <div id="searchResults"></div>
+    </div>
+
+    <div class="section">
+        <h2>XSS Vulnerability #2 - Stored XSS via Comments</h2>
+        <p>Try adding: <code>&lt;img src=x onerror=alert('Stored XSS')&gt;</code></p>
+        <input type="number" id="userId" placeholder="User ID" value="1">
+        <input type="text" id="author" placeholder="Your name">
+        <textarea id="comment" placeholder="Comment content"></textarea>
+        <button onclick="addComment()">Add Comment</button>
+        <button onclick="viewComments()">View Comments</button>
+        <div id="commentsResults"></div>
+    </div>
+
+    <div class="section">
+        <h2>SSRF Vulnerability #1 - Avatar URL Fetching</h2>
+        <p>Try URLs like: <code>http://localhost:5000/api/users</code> or <code>http://169.254.169.254/metadata/</code></p>
+        <input type="number" id="avatarUserId" placeholder="User ID" value="1">
+        <input type="text" id="avatarUrl" placeholder="Avatar URL">
+        <button onclick="updateAvatar()">Update Avatar</button>
+        <div id="avatarResults"></div>
+    </div>
+
+    <div class="section">
+        <h2>SSRF Vulnerability #2 - Webhook Validation</h2>
+        <p>Try internal URLs: <code>http://localhost:5000/api/users/debug</code></p>
+        <input type="text" id="webhookUrl" placeholder="Webhook URL">
+        <button onclick="validateWebhook()">Validate Webhook</button>
+        <div id="webhookResults"></div>
+    </div>
+
+    <div class="section">
+        <h2>CSRF Vulnerability - Auto Transfer</h2>
+        <p class="vulnerability">This demonstrates CSRF - a malicious site could trigger transfers!</p>
+        <p>Example attack vector: <code>&lt;img src="http://localhost:5000/api/bankaccounts/auto-transfer?fromAccountId=1&toAccountId=2&amount=100"&gt;</code></p>
+        <input type="number" id="fromAccount" placeholder="From Account ID" value="1">
+        <input type="number" id="toAccount" placeholder="To Account ID" value="2">
+        <input type="number" id="transferAmount" placeholder="Amount" value="10">
+        <button onclick="executeTransfer()">Execute Transfer (CSRF Vulnerable)</button>
+        <div id="transferResults"></div>
+        
+        <!-- Hidden CSRF attack image - uncomment to demonstrate -->
+        <!-- <img src="http://localhost:5000/api/bankaccounts/auto-transfer?fromAccountId=1&toAccountId=2&amount=1" style="display:none;"> -->
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:5000/api';
+
+        async function searchUsers() {
+            const query = document.getElementById('searchQuery').value;
+            try {
+                const response = await fetch(`${API_BASE}/users/search?query=${encodeURIComponent(query)}`);
+                const html = await response.text();
+                document.getElementById('searchResults').innerHTML = html;
+            } catch (error) {
+                document.getElementById('searchResults').innerHTML = `Error: ${error.message}`;
+            }
+        }
+
+        async function addComment() {
+            const userId = document.getElementById('userId').value;
+            const author = document.getElementById('author').value;
+            const content = document.getElementById('comment').value;
+
+            try {
+                const response = await fetch(`${API_BASE}/users/${userId}/comments`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ author, content })
+                });
+                const result = await response.json();
+                document.getElementById('commentsResults').innerHTML = `Comment added: ${JSON.stringify(result)}`;
+            } catch (error) {
+                document.getElementById('commentsResults').innerHTML = `Error: ${error.message}`;
+            }
+        }
+
+        async function viewComments() {
+            const userId = document.getElementById('userId').value;
+            try {
+                const response = await fetch(`${API_BASE}/users/${userId}/comments`);
+                const html = await response.text();
+                document.getElementById('commentsResults').innerHTML = html;
+            } catch (error) {
+                document.getElementById('commentsResults').innerHTML = `Error: ${error.message}`;
+            }
+        }
+
+        async function updateAvatar() {
+            const userId = document.getElementById('avatarUserId').value;
+            const avatarUrl = document.getElementById('avatarUrl').value;
+
+            try {
+                const response = await fetch(`${API_BASE}/users/${userId}/avatar`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ avatarUrl })
+                });
+                const result = await response.json();
+                document.getElementById('avatarResults').innerHTML = `Result: ${JSON.stringify(result, null, 2)}`;
+            } catch (error) {
+                document.getElementById('avatarResults').innerHTML = `Error: ${error.message}`;
+            }
+        }
+
+        async function validateWebhook() {
+            const webhookUrl = document.getElementById('webhookUrl').value;
+
+            try {
+                const response = await fetch(`${API_BASE}/users/validate-webhook`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ webhookUrl })
+                });
+                const result = await response.json();
+                document.getElementById('webhookResults').innerHTML = `Result: ${JSON.stringify(result, null, 2)}`;
+            } catch (error) {
+                document.getElementById('webhookResults').innerHTML = `Error: ${error.message}`;
+            }
+        }
+
+        async function executeTransfer() {
+            const fromAccountId = document.getElementById('fromAccount').value;
+            const toAccountId = document.getElementById('toAccount').value;
+            const amount = document.getElementById('transferAmount').value;
+
+            try {
+                // Demonstrating the CSRF vulnerability - this could be triggered by any website
+                const response = await fetch(`${API_BASE}/bankaccounts/auto-transfer?fromAccountId=${fromAccountId}&toAccountId=${toAccountId}&amount=${amount}`, {
+                    method: 'POST'
+                });
+                const result = await response.json();
+                document.getElementById('transferResults').innerHTML = `Result: ${JSON.stringify(result, null, 2)}`;
+            } catch (error) {
+                document.getElementById('transferResults').innerHTML = `Error: ${error.message}`;
+            }
+        }
+    </script>
+</body>
+</html>

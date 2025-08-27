@@ -7,6 +7,9 @@
 ##
 ## Get latest from https://github.com/github/gitignore/blob/main/Dotnet.gitignore
 
+# Solutions folder - do not commit to public repository
+.solutions/
+
 # Build results
 [Dd]ebug/
 [Dd]ebugPublic/
@@ -52,3 +55,15 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+
+# SQLite database files
+*.db
+*.db-*
+
+# macOS system files
+.DS_Store
+.DS_Store?
+
+# Temporary files
+*.tmp
+*.temp

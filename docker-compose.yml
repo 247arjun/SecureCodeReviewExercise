@@ -1,0 +1,105 @@
+version: '3.8'
+
+services:
+  # SECURITY VULNERABILITY: Running application with excessive privileges
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "80:80"
+      - "443:443"
+      # SECURITY VULNERABILITY: Exposing debug ports
+      - "5000:5000"
+      - "5001:5001"
+    environment:
+      # SECURITY VULNERABILITY: Hardcoded secrets in environment
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Server=db;Database=SecureCodeReviewDB;User Id=sa;Password=YourStrongPassword123!;TrustServerCertificate=true;
+      - JWT_SECRET=secretkey123
+      - ADMIN_USERNAME=admin
+      - ADMIN_PASSWORD=admin123
+      - AZURE_STORAGE_KEY=supersecretkey123
+      - SENDGRID_API_KEY=SG.supersecretapikey123
+    volumes:
+      # SECURITY VULNERABILITY: Mounting sensitive host directories
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /etc/passwd:/etc/passwd:ro
+      - /etc/shadow:/etc/shadow:ro
+      - ./logs:/app/logs
+      - ./uploads:/tmp/uploads
+    depends_on:
+      - db
+    networks:
+      - app-network
+    # SECURITY VULNERABILITY: Running as privileged
+    privileged: true
+    # SECURITY VULNERABILITY: Disabling user namespaces
+    user: "0:0"
+    
+  # SECURITY VULNERABILITY: Database with weak configuration
+  db:
+    image: mcr.microsoft.com/mssql/server:2019-latest
+    ports:
+      # SECURITY VULNERABILITY: Exposing database port externally
+      - "1433:1433"
+    environment:
+      # SECURITY VULNERABILITY: Weak SA password
+      - SA_PASSWORD=YourStrongPassword123!
+      - ACCEPT_EULA=Y
+      - MSSQL_PID=Express
+    volumes:
+      - db_data:/var/opt/mssql
+      # SECURITY VULNERABILITY: Mounting init script with sensitive data
+      - ./Scripts/InitDatabase.sql:/docker-entrypoint-initdb.d/InitDatabase.sql
+    networks:
+      - app-network
+    # SECURITY VULNERABILITY: No resource limits
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+        reservations:
+          memory: 2G
+
+  # SECURITY VULNERABILITY: Redis without authentication
+  cache:
+    image: redis:latest
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    networks:
+      - app-network
+    # SECURITY VULNERABILITY: No password protection
+
+  # SECURITY VULNERABILITY: Nginx with permissive configuration
+  nginx:
+    image: nginx:latest
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf
+      # SECURITY VULNERABILITY: Serving files from uploads directory
+      - ./uploads:/usr/share/nginx/html/uploads
+    depends_on:
+      - api
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
+    # SECURITY VULNERABILITY: No network isolation
+
+volumes:
+  db_data:
+  redis_data:
+  # SECURITY VULNERABILITY: World-writable volumes
+  logs:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: uid=0,gid=0,mode=777
